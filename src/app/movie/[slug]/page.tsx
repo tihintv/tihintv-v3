@@ -1,6 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import SiteHeader from "@/components/SiteHeader";
 import MovieCard from "@/components/MovieCard";
 import { getMoviesWithEpisodeMeta } from "@/lib/getMoviesWithEpisodeMeta";
 import { getEpisodes } from "@/lib/getEpisodes";
@@ -51,15 +51,17 @@ export default async function MovieDetailPage({
 
   return (
     <main className="min-h-screen bg-neutral-950">
-      <SiteHeader />
 
       <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
         <div className="grid gap-8 md:grid-cols-[280px_1fr]">
-          <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/5">
-            <img
+          <div className="relative mx-auto aspect-[2/3] w-full max-w-[280px] overflow-hidden rounded-3xl border border-white/10 bg-white/5 md:max-w-none">
+            <Image
               src={movie.poster}
               alt={movie.title}
-              className="h-full w-full object-cover"
+              fill
+              priority
+              sizes="(max-width: 768px) 280px, 280px"
+              className="object-cover"
             />
           </div>
 

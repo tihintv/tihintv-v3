@@ -476,3 +476,100 @@ trình phát nên không bị lỗi này.
   và xem video có nằm gọn trong khung, nút điều khiển có hiện đủ
   không), vì máy ảo ở đây không mô phỏng được trình phát Drive
   trên điện thoại.
+
+
+---
+
+# Bản v5 — trình phát riêng phát THẲNG từ Google + làm mới giao diện (04/12)
+
+## Vì sao làm lại trình phát
+- Nút điều khiển trong khung Drive /preview là của Google, web không
+  chỉnh được: trên điện thoại nút to, không tự ẩn, phải nới khung cao
+  thêm 200px nên nhìn lộn xộn.
+- Bản v3 từng làm trình phát riêng nhưng video đi VÒNG qua Vercel
+  (/api/stream) nên lag và bị Vercel cắt giữa chừng. Lỗi 403 ở v3.1
+  nhiều khả năng do khóa giới hạn theo trang web (referrer) mà máy
+  chủ Vercel gọi thì không có referrer.
+
+## Cách mới
+- `<video>` lấy file trực tiếp từ
+  `https://www.googleapis.com/drive/v3/files/<ID>?alt=media&key=...`
+  ngay trên trình duyệt người xem → không qua Vercel, tua được, trình
+  duyệt gửi referrer nên khóa giới hạn theo trang web vẫn chạy.
+- Khóa: biến `NEXT_PUBLIC_GOOGLE_DRIVE_API_KEY` (xem `.env.example`).
+  Chưa có khóa hoặc phát lỗi (file chưa công khai, Google giới hạn
+  lượt tải, quá 25s không tải được) → tự dùng khung Drive /preview
+  như cũ, kèm nút "Mở bằng Drive" và "Tập sau".
+- Link .mp4/.webm trực tiếp cũng phát bằng trình phát riêng.
+
+## Trình phát mới (`src/components/VideoPlayer.tsx`)
+- Khung 16:9 gọn trên mọi màn hình, điện thoại tràn sát 2 mép.
+- Nút tự ẩn sau 3 giây khi đang phát; chạm 1 lần để hiện/ẩn, chạm
+  2 lần bên trái/phải để tua ±10 giây; nút lùi/tới 10s ở giữa.
+- Thanh tua vùng chạm cao 28px, kéo được, hiện giờ khi kéo, hiện
+  phần đã tải.
+- Tốc độ 0.5x-2x, âm lượng, toàn màn hình (Android tự xoay ngang,
+  iPhone dùng toàn màn hình của Safari), phím tắt trên máy tính
+  (Space/K, ←/→, J/L, F, M), nhấp đúp = toàn màn hình.
+- Nhớ vị trí đang xem từng tập (localStorage), mở lại sẽ "Tiếp tục
+  từ mm:ss". Xem hết → đếm ngược 5s tự chuyển tập (thay cho mẹo
+  cũ "sau 19 phút").
+
+## Giao diện
+- Đầu trang mới dính trên cùng (cả trang chủ, trước đây trang chủ
+  không có): Trang chủ / Phim bộ / Phim lẻ / Tất cả + ô tìm kiếm.
+  Đặt trong `layout.tsx`, trang admin không hiện.
+- Phông Be Vietnam Pro (tự host qua next/font, hiển thị tiếng Việt
+  đẹp hơn Arial).
+- Thẻ phim: sửa lỗi `<a>` lồng trong `<a>` (nguyên nhân lỗi React
+  #418 trên trang chủ live), tên phim nằm dưới ảnh, nút phát tròn ở
+  góc ảnh, bỏ 2 nút "Xem ngay/Chi tiết" bị xuống dòng trên điện thoại.
+- Trang xem: tên phim/tập dưới khung phát, nút tập trước/sau chia
+  đôi màn hình, danh sách tập dạng ô số gọn, cuộn được khi nhiều tập.
+- Trang /movies: lưới 2 cột trên điện thoại (trước là 1 cột thẻ to),
+  hiện 20 phim/lần + nút "Xem thêm", lọc sẵn qua `?type=` và `?q=`.
+- Trang chi tiết: ảnh bìa dùng next/image (trước tải file gốc).
+
+## Kiểm tra
+- `tsc --noEmit` PASS, `next build` PASS (8 route).
+- Trình phát đã test trên máy với video mẫu mp4 (chế độ điện thoại
+  375px và máy tính): phát, tự ẩn nút, thời lượng, tự chuyển tập,
+  rơi về iframe khi link lỗi 403.
+- CHƯA test được với file Drive thật vì cần khóa API của bạn.
+
+
+---
+
+# Bản v5.1 — thử khóa Drive API với phim thật, đổi cách phát trên điện thoại (04/12)
+
+## Kết quả thử khóa Drive API (project Google Cloud "TiHinTV", khóa "tihintv-v3")
+- Khóa hợp lệ, Drive API đã bật, file công khai: lúc đầu trả 206 và
+  phim Scarlet (H.264, 13,7GB) phát được bằng trình phát riêng, tua được.
+- NHƯNG chỉ sau vài lần mở, Google trả 403 `downloadQuotaExceeded`
+  ("The download quota for this file has been exceeded") cho các yêu cầu
+  xin cả file (`Range: bytes=0-`, đúng kiểu thẻ <video> luôn gửi). Bị cả
+  Scarlet và Giji Harem tập 1 (1,9GB). Với nhiều người xem thì trình
+  phát riêng gần như luôn bị chặn → KHÔNG đặt khóa lên Vercel.
+- Phần lớn phim mã hóa HEVC/H.265 (Giji Harem, Mushoku Tensei 3,
+  Chainsmoker Cat, Blue Box...), chỉ Scarlet là H.264. HEVC không phát
+  được trên Firefox và một số máy cũ.
+- Khung Drive /preview dùng luồng phát đã chuyển mã của Google nên
+  không bị các vấn đề trên → giữ làm cách phát chính.
+
+## Đã đổi
+- `VideoPlayer.tsx` — khung Drive:
+  - Máy tính: khung 16:9 trong trang như cũ.
+  - Điện thoại: khung chỉ là ảnh bìa + nút phát 16:9 gọn gàng. Bấm phát
+    → khung Drive phủ TOÀN MÀN HÌNH (Android vào fullscreen và xoay
+    ngang), nút điều khiển của Drive có đủ chỗ nên hiện đầy đủ, không bị
+    cắt. Nút ✕ góc trái hoặc nút Quay lại của điện thoại để đóng.
+  - Bỏ kiểu khung cao thêm 180-200px cũ.
+- Trình phát riêng (nếu sau này có khóa / link mp4): mọi lỗi kể cả khi
+  đang xem dở đều chuyển sang khung Drive; video không có hình (HEVC
+  không giải mã được) cũng chuyển.
+- `.env.example`: ghi rõ không nên đặt khóa.
+
+## Kiểm tra
+- `tsc --noEmit` PASS, `next build` PASS.
+- Thử trên máy: điện thoại 375px (ảnh bìa → toàn màn hình → đóng) và
+  máy tính (khung 16:9) với phim Giji Harem tập 1 thật.

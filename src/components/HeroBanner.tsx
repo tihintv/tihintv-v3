@@ -62,7 +62,7 @@ export default function HeroBanner({
               Phim nổi bật
             </span>
 
-            <h1 className="text-3xl font-bold md:text-5xl text-white drop-shadow-lg">
+            <h1 className="line-clamp-3 text-2xl font-bold text-white drop-shadow-lg sm:text-3xl md:text-5xl">
               {currentMovie.title}
             </h1>
 

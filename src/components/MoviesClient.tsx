@@ -19,7 +19,13 @@ type Movie = {
 
 type Props = {
   movies: Movie[];
+  initialType?: string | null;
+  initialQuery?: string | null;
 };
+
+// Mỗi lần chỉ hiện bấy nhiêu phim, bấm "Xem thêm" để hiện tiếp
+// (trang nhẹ hơn nhiều so với hiện cùng lúc hơn 100 ảnh bìa).
+const PAGE_SIZE = 20;
 
 type ContentFilter = "all" | "movie" | "series";
 type SortFilter = "updated" | "az" | "year_desc" | "year_asc";
@@ -34,11 +40,18 @@ function normalizeVietnamese(text: string) {
     .trim();
 }
 
-export default function MoviesClient({ movies }: Props) {
-  const [query, setQuery] = useState("");
+export default function MoviesClient({
+  movies,
+  initialType,
+  initialQuery,
+}: Props) {
+  const [query, setQuery] = useState(initialQuery || "");
   const debouncedQuery = useDebounce(query, 300);
 
-  const [contentFilter, setContentFilter] = useState<ContentFilter>("all");
+  const [contentFilter, setContentFilter] = useState<ContentFilter>(
+    initialType === "movie" || initialType === "series" ? initialType : "all"
+  );
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [sortFilter, setSortFilter] = useState<SortFilter>("updated");
 
   const filteredMovies = useMemo(() => {
@@ -89,6 +102,7 @@ export default function MoviesClient({ movies }: Props) {
   }, [movies, debouncedQuery, contentFilter, sortFilter]);
 
   const clearFilters = () => {
+    setLimit(PAGE_SIZE);
     setQuery("");
     setContentFilter("all");
     setSortFilter("updated");
@@ -113,15 +127,19 @@ export default function MoviesClient({ movies }: Props) {
             type="text"
             placeholder="Tìm phim..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(PAGE_SIZE);
+            }}
             className="rounded-xl border border-white/10 bg-black/30 px-4 py-2 text-white outline-none focus:border-red-500"
           />
 
           <select
             value={contentFilter}
-            onChange={(e) =>
-              setContentFilter(e.target.value as ContentFilter)
-            }
+            onChange={(e) => {
+              setContentFilter(e.target.value as ContentFilter);
+              setLimit(PAGE_SIZE);
+            }}
             className="rounded-xl border border-white/10 bg-black/30 px-4 py-2 text-white outline-none focus:border-red-500"
           >
             <option value="all">Tất cả</option>
@@ -149,11 +167,24 @@ export default function MoviesClient({ movies }: Props) {
           Không tìm thấy phim
         </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {filteredMovies.map((movie) => (
-            <MovieCard key={movie.slug} movie={movie as any} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+            {filteredMovies.slice(0, limit).map((movie) => (
+              <MovieCard key={movie.slug} movie={movie as any} />
+            ))}
+          </div>
+          {filteredMovies.length > limit ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setLimit((n) => n + PAGE_SIZE)}
+                className="rounded-full border border-white/15 bg-white/5 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+              >
+                Xem thêm ({filteredMovies.length - limit} phim)
+              </button>
+            </div>
+          ) : null}
+        </>
       )}
     </div>
   );

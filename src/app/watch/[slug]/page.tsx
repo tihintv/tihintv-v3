@@ -1,9 +1,8 @@
 import { notFound, redirect } from "next/navigation";
-import SiteHeader from "@/components/SiteHeader";
 import WatchTracker from "@/components/WatchTracker";
 import { getMoviesWithEpisodeMeta } from "@/lib/getMoviesWithEpisodeMeta";
 import { getEpisodes } from "@/lib/getEpisodes";
-import { formatPreviewUrl } from "@/lib/formatPreviewUrl";
+import VideoPlayer from "@/components/VideoPlayer";
 
 export default async function WatchPage({
   params,
@@ -26,7 +25,6 @@ export default async function WatchPage({
     if (!episodes.length) {
       return (
         <main className="min-h-screen bg-neutral-950">
-          <SiteHeader />
           <div className="mx-auto max-w-6xl px-4 py-8 text-white">
             Chưa có tập nào cho phim bộ này.
           </div>
@@ -45,7 +43,6 @@ export default async function WatchPage({
 
   return (
     <main className="min-h-screen bg-neutral-950">
-      <SiteHeader />
 
       <WatchTracker
         movieSlug={movie.slug}
@@ -55,30 +52,28 @@ export default async function WatchPage({
         watchHref={`/watch/${movie.slug}`}
       />
 
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
-        <h1 className="mb-6 text-2xl font-bold text-white md:text-3xl">
+      <div className="mx-auto max-w-6xl sm:px-4 sm:pt-6 md:px-6">
+        <div className="overflow-hidden bg-black shadow-2xl sm:rounded-2xl sm:border sm:border-white/10">
+          <VideoPlayer
+            videoUrl={movie.video_url || ""}
+            title={movie.title}
+            storageKey={movie.slug}
+            poster={movie.banner || movie.poster}
+          />
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 md:px-6">
+        <h1 className="text-xl font-bold text-white md:text-2xl">
           {movie.title}
         </h1>
 
-        {/* Khung 16:9 duy nhất. Link phim lẻ trước đây dùng thẳng
-            movie.video_url nên link /view, uc hay ?id= đều không được
-            chuẩn hoá về /preview — giờ dùng chung formatPreviewUrl
-            với VideoPlayer, vẫn giữ /preview, không đổi sang uc. */}
-        <div className="relative w-full overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl max-sm:h-[calc(100vw*9/16+200px)] max-sm:max-h-[460px] sm:aspect-video">
-          <iframe
-            src={formatPreviewUrl(movie.video_url || "")}
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            className="absolute top-0 left-0 block h-full w-full border-0"
-            allowFullScreen
-            loading="lazy"
-            title={movie.title}
-          />
-        </div>
-
-        <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-4">
-          <h2 className="text-lg font-semibold text-white">Mô tả</h2>
-          <p className="mt-3 leading-7 text-white/80">{movie.description}</p>
-        </div>
+        {movie.description ? (
+          <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 md:p-5">
+            <h2 className="text-lg font-semibold text-white">Nội dung</h2>
+            <p className="mt-3 leading-7 text-white/75">{movie.description}</p>
+          </div>
+        ) : null}
       </div>
     </main>
   );

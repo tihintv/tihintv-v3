@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import SiteHeader from "@/components/SiteHeader";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getMoviesWithEpisodeMeta } from "@/lib/getMoviesWithEpisodeMeta";
 import { getEpisodes } from "@/lib/getEpisodes";
@@ -489,7 +488,6 @@ export default function AdminPage() {
   // --- RENDER MÀN HÌNH ADMIN CHÍNH (Sau khi đăng nhập) ---
   return (
     <main className="min-h-screen bg-neutral-950 text-white">
-      <SiteHeader />
 
       <div className="mx-auto max-w-7xl px-4 py-8 md:px-6 lg:py-10">
         <section className="mb-8 rounded-[28px] border border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.02] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">

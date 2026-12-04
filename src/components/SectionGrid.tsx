@@ -55,7 +55,7 @@ export default function SectionGrid({ id, title, movies, compact }: Props) {
   return (
     <section id={id} className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-white md:text-3xl">{title}</h2>
+        <h2 className="text-xl font-bold text-white md:text-2xl">{title}</h2>
         <div className="flex items-center gap-3">
           <span className="text-sm text-white/50">{movies.length} phim</span>
           {compact && movies.length > 4 ? (
@@ -70,7 +70,7 @@ export default function SectionGrid({ id, title, movies, compact }: Props) {
       </div>
 
       <div
-        className={`grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 ${
+        className={`grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5 ${
           compact ? TWO_ROWS_CLASS : ""
         }`}
       >
