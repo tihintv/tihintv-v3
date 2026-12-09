@@ -5,7 +5,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -34,8 +33,8 @@ import {
 //    Video đi THẲNG từ Google tới trình duyệt, không qua Vercel.
 // 2. Nếu không có khóa, hoặc phát trực tiếp bị lỗi (file chưa chia sẻ
 //    công khai, Google giới hạn lượt tải, định dạng không hỗ trợ...)
-//    → tự rơi về khung nhúng /preview của Drive như trước đây, web
-//    không bao giờ đen màn hình.
+//    → dùng khung nhúng /preview cho link Drive hoặc báo lỗi phát
+//    cho file video trực tiếp.
 // =====================================================================
 
 const DRIVE_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_API_KEY || "";
@@ -114,7 +113,12 @@ export default function VideoPlayer(props: Props) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (!streamUrl || failedUrl === videoUrl) {
-    return <IframePlayer {...props} />;
+    return (
+      <IframePlayer
+        {...props}
+        directFailed={failedUrl === videoUrl && !getDriveFileId(videoUrl)}
+      />
+    );
   }
 
   return (
@@ -127,159 +131,42 @@ export default function VideoPlayer(props: Props) {
   );
 }
 
-// ---------------------------------------------------------------------
-// Khung Drive /preview (cách phát mặc định)
-//
-// Máy tính: khung 16:9 nằm ngay trong trang.
-// Điện thoại: khung nhỏ chỉ là ảnh bìa + nút phát. Bấm phát thì mở
-// khung Drive TOÀN MÀN HÌNH (Android tự xoay ngang). Đủ chỗ thì nút của
-// Drive tự xếp gọn như khi mở bằng app Drive — không còn cảnh nút bị
-// cắt / chen chúc trong khung nhỏ như trước.
-// ---------------------------------------------------------------------
-const MOBILE_QUERY = "(max-width: 639px)";
-
-function subscribeMobile(cb: () => void) {
-  const mq = window.matchMedia(MOBILE_QUERY);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-}
-
-type LockableOrientation = ScreenOrientation & {
-  lock?: (o: string) => Promise<void>;
-  unlock?: () => void;
-};
-
-function IframePlayer({ videoUrl, title, poster, nextHref, nextLabel }: Props) {
+// Một iframe cố định cho mỗi tập. Chỉ khung nhúng tự quản lý fullscreen.
+function IframePlayer({
+  videoUrl,
+  title,
+  nextHref,
+  nextLabel,
+  directFailed,
+}: Props & { directFailed: boolean }) {
   const previewUrl = formatPreviewUrl(videoUrl);
   const driveId = getDriveFileId(videoUrl);
-  // null = đang dựng trang trên máy chủ (chưa biết cỡ màn hình).
-  const isMobile = useSyncExternalStore<boolean | null>(
-    subscribeMobile,
-    () => window.matchMedia(MOBILE_QUERY).matches,
-    () => null
-  );
-  const [open, setOpen] = useState(false);
-  const pushedHistory = useRef(false);
-
-  const openTheater = () => {
-    setOpen(true);
-    // Nút "Quay lại" của điện thoại sẽ đóng khung thay vì rời trang.
-    window.history.pushState({ tihintvPlayer: true }, "");
-    pushedHistory.current = true;
-    const root = document.documentElement;
-    if (root.requestFullscreen) {
-      root
-        .requestFullscreen({ navigationUI: "hide" })
-        .then(() =>
-          (screen.orientation as LockableOrientation)?.lock?.("landscape")
-        )
-        .catch(() => {
-          /* iPhone không hỗ trợ: khung vẫn phủ kín màn hình */
-        });
-    }
-  };
-
-  const leaveFullscreen = () => {
-    try {
-      (screen.orientation as LockableOrientation)?.unlock?.();
-    } catch {
-      /* bỏ qua */
-    }
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  };
-
-  const closeTheater = () => {
-    leaveFullscreen();
-    setOpen(false);
-    if (pushedHistory.current) {
-      pushedHistory.current = false;
-      window.history.back();
-    }
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const onPop = () => {
-      pushedHistory.current = false;
-      leaveFullscreen();
-      setOpen(false);
-    };
-    window.addEventListener("popstate", onPop);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [open]);
-
-  const iframe = (
-    <iframe
-      src={previewUrl}
-      className="absolute inset-0 block h-full w-full border-0"
-      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-      allowFullScreen
-      title={title}
-    />
-  );
+  const hasPreview = Boolean(previewUrl) && !directFailed;
 
   return (
     <div>
-      {isMobile === false ? (
-        <div className="relative aspect-video w-full overflow-hidden bg-black">
-          {iframe}
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={openTheater}
-          disabled={isMobile === null}
-          aria-label={`Phát ${title}`}
-          className="group relative block aspect-video w-full overflow-hidden bg-black text-left"
-        >
-          {poster ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={optimizedPoster(poster)}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover opacity-60"
-            />
-          ) : null}
-          <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/40" />
-          <span className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-red-600 shadow-[0_8px_30px_rgba(220,38,38,0.5)] transition group-active:scale-95">
-            <PlayIcon className="ml-1 h-8 w-8" />
-          </span>
-          <span className="absolute inset-x-0 bottom-0 p-3">
-            <span className="line-clamp-1 text-sm font-semibold text-white">
-              {title}
-            </span>
-            <span className="text-xs text-white/60">
-              Chạm để xem toàn màn hình
-            </span>
-          </span>
-        </button>
-      )}
-
-      {open && (
-        <div className="fixed inset-0 z-[100] bg-black">
-          {iframe}
-          <button
-            type="button"
-            onClick={closeTheater}
-            aria-label="Đóng trình phát"
-            className="absolute left-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur active:scale-95"
-            style={{ marginTop: "env(safe-area-inset-top)", marginLeft: "env(safe-area-inset-left)" }}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5" aria-hidden>
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
-      )}
+      <div className="relative aspect-video w-full overflow-hidden bg-black max-sm:min-h-72 landscape:max-sm:min-h-0">
+        {hasPreview ? (
+          <iframe
+            key={previewUrl}
+            src={previewUrl}
+            className="absolute inset-0 block h-full w-full border-0"
+            allow="fullscreen; encrypted-media; picture-in-picture"
+            allowFullScreen
+            title={title}
+          />
+        ) : (
+          <p role="status" className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-white">
+            {directFailed
+              ? "Không phát được video. Hãy tải lại trang để thử lại."
+              : "Tập này chưa có nguồn video."}
+          </p>
+        )}
+      </div>
 
       {(driveId || nextHref) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-neutral-900/80 px-3 py-2 text-xs text-white/60">
-          <span>Video không chạy? Thử mở trực tiếp trên Google Drive.</span>
+          {driveId && <span>Video không chạy? Thử mở trực tiếp trên Google Drive.</span>}
           <div className="flex gap-2">
             {driveId && (
               <a
