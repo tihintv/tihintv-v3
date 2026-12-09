@@ -52,3 +52,7 @@ export function formatPreviewUrl(url: string): string {
 
   return trimmed;
 }
+
+export function isDirectVideo(url: string) {
+  return /\.(mp4|webm|m4v|mov)(\?|#|$)/i.test(url.trim());
+}

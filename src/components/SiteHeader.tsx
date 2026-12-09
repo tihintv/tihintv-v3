@@ -10,6 +10,7 @@ const NAV = [
   { href: "/movies?type=series", label: "Phim bộ", type: "series" },
   { href: "/movies?type=movie", label: "Phim lẻ", type: "movie" },
   { href: "/movies", label: "Tất cả", type: "all" },
+  { href: "/tv", label: "TV", type: "tv" },
 ] as const;
 
 function NavLinks() {
@@ -45,7 +46,7 @@ function NavLinks() {
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  if (pathname?.startsWith("/admin")) return null;
+  if (pathname?.startsWith("/admin") || pathname === "/tv" || pathname?.startsWith("/tv/")) return null;
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-black/80 backdrop-blur-md supports-[backdrop-filter]:bg-black/65">

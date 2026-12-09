@@ -11,6 +11,7 @@ import {
   formatPreviewUrl,
   getDriveFileId,
   getDriveStreamUrl,
+  isDirectVideo,
 } from "@/lib/formatPreviewUrl";
 
 // =====================================================================
@@ -54,10 +55,6 @@ interface Props {
   /** Đường dẫn tập tiếp theo (để tự chuyển tập khi xem hết). */
   nextHref?: string | null;
   nextLabel?: string | null;
-}
-
-function isDirectVideo(url: string) {
-  return /\.(mp4|webm|m4v|mov)(\?|#|$)/i.test(url.trim());
 }
 
 function formatTime(sec: number) {
